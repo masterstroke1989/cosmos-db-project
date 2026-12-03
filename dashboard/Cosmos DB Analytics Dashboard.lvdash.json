@@ -1,0 +1,686 @@
+{
+  "datasets": [
+    {
+      "name": "customer_360",
+      "displayName": "Customer 360",
+      "queryLines": [
+        "WITH ord AS (\n",
+        "  SELECT customer_id, COUNT(*) AS order_count, COALESCE(SUM(total_amount), 0) AS gross_order_value\n",
+        "  FROM cosmos_data.default.orders GROUP BY customer_id\n",
+        "),\n",
+        "pay AS (\n",
+        "  SELECT customer_id,\n",
+        "    COALESCE(SUM(CASE WHEN payment_status = 'Success' THEN payment_amount ELSE 0 END), 0) AS collected_amount,\n",
+        "    COALESCE(SUM(CASE WHEN payment_status = 'Pending' THEN payment_amount ELSE 0 END), 0) AS pending_amount,\n",
+        "    COALESCE(SUM(CASE WHEN payment_status = 'Refunded' THEN payment_amount ELSE 0 END), 0) AS refunded_amount\n",
+        "  FROM cosmos_data.default.payments GROUP BY customer_id\n",
+        ")\n",
+        "SELECT c.customer_id, c.customer_name, c.customer_type, c.city, c.is_active, c.loyalty_points,\n",
+        "  COALESCE(ord.order_count, 0) AS order_count,\n",
+        "  COALESCE(ord.gross_order_value, 0) AS gross_order_value,\n",
+        "  COALESCE(pay.collected_amount, 0) AS collected_amount,\n",
+        "  COALESCE(pay.pending_amount, 0) AS pending_amount,\n",
+        "  COALESCE(pay.refunded_amount, 0) AS refunded_amount\n",
+        "FROM cosmos_data.default.customers c\n",
+        "LEFT JOIN ord ON ord.customer_id = c.customer_id\n",
+        "LEFT JOIN pay ON pay.customer_id = c.customer_id"
+      ]
+    },
+    {
+      "name": "orders_ds",
+      "displayName": "Orders",
+      "queryLines": [
+        "SELECT o.order_id, o.customer_id, c.customer_name, o.order_date, o.order_status, o.payment_method, o.discount, o.total_amount\n",
+        "FROM cosmos_data.default.orders o\n",
+        "LEFT JOIN cosmos_data.default.customers c ON c.customer_id = o.customer_id"
+      ]
+    },
+    {
+      "name": "payments_ds",
+      "displayName": "Payments",
+      "queryLines": [
+        "SELECT payment_id, order_id, customer_id, payment_date, payment_amount, payment_method, payment_status, gateway\n",
+        "FROM cosmos_data.default.payments"
+      ]
+    },
+    {
+      "name": "order_items_ds",
+      "displayName": "Order Items",
+      "queryLines": [
+        "SELECT order_id, customer_id, product_id, product_name, quantity, unit_price, line_amount\n",
+        "FROM cosmos_data.default.order_items"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "overview",
+      "displayName": "Cosmos DB Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "kpi_collected",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "customer_360",
+                  "fields": [
+                    {
+                      "name": "collected_total",
+                      "expression": "SUM(`collected_amount`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Collected Revenue",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "collected_total",
+                  "displayName": "Collected Revenue",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "INR",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_pending",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "customer_360",
+                  "fields": [
+                    {
+                      "name": "pending_total",
+                      "expression": "SUM(`pending_amount`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Pending Payments",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "pending_total",
+                  "displayName": "Pending Payments",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "INR",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_refunded",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "customer_360",
+                  "fields": [
+                    {
+                      "name": "refunded_total",
+                      "expression": "SUM(`refunded_amount`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Refunded",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "refunded_total",
+                  "displayName": "Refunded",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "INR",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_orders",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "orders_ds",
+                  "fields": [
+                    {
+                      "name": "order_total",
+                      "expression": "COUNT(`order_id`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Total Orders",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "order_total",
+                  "displayName": "Total Orders",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "collected_by_customer",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "customer_360",
+                  "fields": [
+                    {
+                      "name": "customer_name",
+                      "expression": "`customer_name`"
+                    },
+                    {
+                      "name": "collected",
+                      "expression": "SUM(`collected_amount`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Collected Revenue by Customer",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "customer_name",
+                  "displayName": "Customer",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "collected"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "collected",
+                  "displayName": "Collected Revenue",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "payments_by_status",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "payments_ds",
+                  "fields": [
+                    {
+                      "name": "payment_status",
+                      "expression": "`payment_status`"
+                    },
+                    {
+                      "name": "amount",
+                      "expression": "SUM(`payment_amount`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "frame": {
+                "title": "Payment Amount by Status",
+                "showTitle": true
+              },
+              "encodings": {
+                "angle": {
+                  "fieldName": "amount",
+                  "displayName": "Amount",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "payment_status",
+                  "displayName": "Status",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "product_revenue",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "order_items_ds",
+                  "fields": [
+                    {
+                      "name": "product_name",
+                      "expression": "`product_name`"
+                    },
+                    {
+                      "name": "revenue",
+                      "expression": "SUM(`line_amount`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Gross Revenue by Product",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "product_name",
+                  "displayName": "Product",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "revenue"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "revenue",
+                  "displayName": "Revenue",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "order_value_by_status",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "orders_ds",
+                  "fields": [
+                    {
+                      "name": "order_status",
+                      "expression": "`order_status`"
+                    },
+                    {
+                      "name": "value",
+                      "expression": "SUM(`total_amount`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Order Value by Delivery Status",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "order_status",
+                  "displayName": "Order Status",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "value",
+                  "displayName": "Order Value",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 8,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "payments_by_gateway",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "payments_ds",
+                  "fields": [
+                    {
+                      "name": "gateway",
+                      "expression": "`gateway`"
+                    },
+                    {
+                      "name": "amount",
+                      "expression": "SUM(`payment_amount`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Payment Volume by Gateway",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "gateway",
+                  "displayName": "Gateway",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "amount"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "amount",
+                  "displayName": "Amount",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 8,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "customer_360_table",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "customer_360",
+                  "fields": [
+                    {
+                      "name": "customer_name",
+                      "expression": "`customer_name`"
+                    },
+                    {
+                      "name": "customer_type",
+                      "expression": "`customer_type`"
+                    },
+                    {
+                      "name": "city",
+                      "expression": "`city`"
+                    },
+                    {
+                      "name": "order_count",
+                      "expression": "`order_count`"
+                    },
+                    {
+                      "name": "gross_order_value",
+                      "expression": "`gross_order_value`"
+                    },
+                    {
+                      "name": "collected_amount",
+                      "expression": "`collected_amount`"
+                    },
+                    {
+                      "name": "pending_amount",
+                      "expression": "`pending_amount`"
+                    },
+                    {
+                      "name": "refunded_amount",
+                      "expression": "`refunded_amount`"
+                    },
+                    {
+                      "name": "loyalty_points",
+                      "expression": "`loyalty_points`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Customer 360",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "customer_name",
+                    "displayName": "Customer"
+                  },
+                  {
+                    "fieldName": "customer_type",
+                    "displayName": "Type"
+                  },
+                  {
+                    "fieldName": "city",
+                    "displayName": "City"
+                  },
+                  {
+                    "fieldName": "order_count",
+                    "displayName": "Orders"
+                  },
+                  {
+                    "fieldName": "gross_order_value",
+                    "displayName": "Gross Order Value"
+                  },
+                  {
+                    "fieldName": "collected_amount",
+                    "displayName": "Collected"
+                  },
+                  {
+                    "fieldName": "pending_amount",
+                    "displayName": "Pending"
+                  },
+                  {
+                    "fieldName": "refunded_amount",
+                    "displayName": "Refunded"
+                  },
+                  {
+                    "fieldName": "loyalty_points",
+                    "displayName": "Loyalty Points"
+                  }
+                ]
+              },
+              "displayRowNumbers": false,
+              "rowsPerPage": 25,
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 14,
+            "width": 12,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ]
+}
